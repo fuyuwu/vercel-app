@@ -17,38 +17,48 @@ const getIdFromUrl = (url: string): number => {
   return Number(segments[segments.length - 1]);
 };
 
+const fetchPokemons = async (limit: number, signal: AbortSignal): Promise<IPokemonListItem[]> => {
+  const res = await fetch(`${API_BASE}?limit=${limit}&offset=0`, { signal });
+  if (!res.ok) throw new Error(`PokeAPI responded with ${res.status}`);
+  const data: { results: IPokeApiResult[] } = await res.json();
+  return data.results.map((item) => {
+    const id = getIdFromUrl(item.url);
+    return { id, name: item.name, imageUrl: `${SPRITE_BASE}/${id}.png` };
+  });
+};
+
 const usePokemonList = (limit = 1302) => {
   const [pokemons, setPokemons] = useState<IPokemonListItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isError, setIsError] = useState(false);
-
-  const fetchData = useCallback(async () => {
-    setIsLoading(true);
-    setIsError(false);
-    try {
-      const res = await fetch(`${API_BASE}?limit=${limit}&offset=0`);
-      const data: { results: IPokeApiResult[] } = await res.json();
-      const list: IPokemonListItem[] = data.results.map((item) => {
-        const id = getIdFromUrl(item.url);
-        return {
-          id,
-          name: item.name,
-          imageUrl: `${SPRITE_BASE}/${id}.png`,
-        };
-      });
-      setPokemons(list);
-    } catch {
-      setIsError(true);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [limit]);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+    const controller = new AbortController();
+    const { signal } = controller;
 
-  return { pokemons, isLoading, isError, refetch: fetchData };
+    fetchPokemons(limit, signal)
+      .then((list) => {
+        if (signal.aborted) return;
+        setPokemons(list);
+        setIsLoading(false);
+      })
+      .catch(() => {
+        if (signal.aborted) return;
+        setIsError(true);
+        setIsLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [limit, attempt]);
+
+  const refetch = useCallback(() => {
+    setIsLoading(true);
+    setIsError(false);
+    setAttempt((n) => n + 1);
+  }, []);
+
+  return { pokemons, isLoading, isError, refetch };
 };
 
 export default usePokemonList;

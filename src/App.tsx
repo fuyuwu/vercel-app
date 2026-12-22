@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useEffect, useState } from "react";
-import Image from "next/image";
 import styled, { keyframes } from "styled-components";
+import Avatar from "./components/Avatar";
 import Header from "./components/Header";
 import Footer from "./components/Footer";
 import Experience from "./components/Experience";
@@ -54,7 +54,7 @@ const App: React.FC = () => {
           <StyledHero>
             <Reveal active={introFinished} delay={0}>
               <StyledAvatarWrapper>
-                <StyledAvatar src="/avatar.jpg" alt="FuFu" fill sizes="140px" priority />
+                <Avatar sizes="140px" />
               </StyledAvatarWrapper>
             </Reveal>
             <StyledHeroInfo>
@@ -235,11 +235,6 @@ const StyledAvatarWrapper = styled.div`
     width: 140px;
     height: 140px;
   }
-`;
-
-const StyledAvatar = styled(Image)`
-  object-fit: cover;
-  object-position: center top;
 `;
 
 const StyledHeroInfo = styled.div`

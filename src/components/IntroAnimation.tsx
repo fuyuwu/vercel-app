@@ -1,10 +1,11 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import Image from 'next/image';
 import styled, { keyframes, css } from 'styled-components';
 import { theme } from '../core';
+import { hasSeenIntro, markIntroSeen } from '../core/introSession';
 import { useLoadProgress } from '../core/useLoadProgress';
+import Avatar from './Avatar';
 import PatrolDog from './PatrolDog';
 
 interface IntroAnimationProps {
@@ -14,9 +15,9 @@ interface IntroAnimationProps {
   onExited: () => void;
 }
 
-const COIN_MS = 2000;
+const COIN_MS = 1000;
 // Never keep visitors on the intro longer than this, however slow the network
-const MAX_WAIT_MS = 5000;
+const MAX_WAIT_MS = 3000;
 const FADE_MS = 450;
 const DOG_SCALE = 4;
 const DOG_BASE_WIDTH = 32;
@@ -44,6 +45,7 @@ const IntroAnimation: React.FC<IntroAnimationProps> = ({ onCoinDone, onExited })
   const exit = useCallback(() => {
     if (exiting.current) return;
     exiting.current = true;
+    markIntroSeen();
     setStretch(DOG_MAX_STRETCH);
     callbacks.current.onCoinDone();
     setFading(true);
@@ -53,6 +55,14 @@ const IntroAnimation: React.FC<IntroAnimationProps> = ({ onCoinDone, onExited })
   // The dog's length is the loading bar. It follows real resource loading but
   // never outpaces one coin turn, so fast loads still get a full flip.
   useEffect(() => {
+    // Already played this session; layout's init script keeps the overlay hidden until it unmounts.
+    if (!exiting.current && hasSeenIntro()) {
+      exiting.current = true;
+      callbacks.current.onCoinDone();
+      callbacks.current.onExited();
+      return;
+    }
+
     let raf = 0;
     let shown = 0;
     const start = performance.now();
@@ -87,11 +97,11 @@ const IntroAnimation: React.FC<IntroAnimationProps> = ({ onCoinDone, onExited })
   const percent = Math.round((stretch / DOG_MAX_STRETCH) * 100);
 
   return (
-    <Overlay fading={fading} onClick={exit} aria-label="Skip intro">
+    <Overlay data-intro fading={fading} onClick={exit} aria-label="Skip intro">
       <CoinScene>
         <Coin $paused={fading} onAnimationIteration={onCoinTurn}>
           <CoinFront>
-            <CoinAvatar src="/avatar.jpg" alt="FuFu" fill sizes="160px" priority />
+            <Avatar sizes="160px" />
           </CoinFront>
           <CoinBack>Fu</CoinBack>
         </Coin>
@@ -176,11 +186,6 @@ const CoinFront = styled.div`
   border: 4px solid ${theme.lightFont};
   box-shadow: 0 0 32px rgba(241, 222, 198, 0.3);
   transform: rotateY(0deg);
-`;
-
-const CoinAvatar = styled(Image)`
-  object-fit: cover;
-  object-position: center top;
 `;
 
 const CoinBack = styled.div`
