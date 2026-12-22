@@ -32,6 +32,7 @@ const renderIntro = () => {
 };
 
 beforeEach(() => {
+  sessionStorage.clear();
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
   Object.defineProperty(HTMLImageElement.prototype, 'complete', { configurable: true, get: () => false });
 });
@@ -42,10 +43,10 @@ afterEach(() => {
 });
 
 describe('IntroAnimation', () => {
-  it('資源還沒載完時，就算過了 2 秒狗狗也不會長到 100%', async () => {
+  it('資源還沒載完時，就算硬幣翻完一圈狗狗也不會長到 100%', async () => {
     const { onCoinDone } = renderIntro();
 
-    await advance(3000);
+    await advance(2000);
 
     expect(progress()).toBeLessThan(100);
     expect(onCoinDone).not.toHaveBeenCalled();
@@ -54,7 +55,7 @@ describe('IntroAnimation', () => {
   it('載完後等硬幣這一圈翻完才進入頁面', async () => {
     const { coin, onCoinDone, onExited } = renderIntro();
 
-    await advance(2500);
+    await advance(1500);
     await finishLoadingImages();
     await advance(50);
     expect(progress()).toBe(100);
@@ -67,10 +68,10 @@ describe('IntroAnimation', () => {
     expect(onExited).toHaveBeenCalledTimes(1);
   });
 
-  it('網路太慢時最多等 5 秒就直接進入', async () => {
+  it('網路太慢時最多等 3 秒就直接進入', async () => {
     const { onCoinDone } = renderIntro();
 
-    await advance(5100);
+    await advance(3100);
 
     expect(onCoinDone).toHaveBeenCalledTimes(1);
   });
@@ -81,5 +82,16 @@ describe('IntroAnimation', () => {
     fireEvent.keyDown(window, { key: 'Enter' });
 
     expect(onCoinDone).toHaveBeenCalledTimes(1);
+  });
+
+  it('同一個 session 只播一次', async () => {
+    const first = renderIntro();
+    fireEvent.keyDown(window, { key: 'Enter' });
+    first.unmount();
+
+    const second = renderIntro();
+
+    expect(second.onCoinDone).toHaveBeenCalledTimes(1);
+    expect(second.onExited).toHaveBeenCalledTimes(1);
   });
 });
